@@ -1,0 +1,7 @@
+{
+  "title": "TIBCO .bwp Analyzer",
+  "description": "Client-side TIBCO BusinessWorks .bwp file analyzer — visualize workflows, list activities and interfaces, export documentation.",
+  "tags": ["tibco", "developer-tools", "visualization"],
+  "projectKey": "tibco-viewer",
+  "repoUrl": "https://github.com/AustiNight/tibco-viewer"
+}
