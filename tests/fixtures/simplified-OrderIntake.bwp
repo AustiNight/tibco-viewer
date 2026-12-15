@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictional sample process made for a screenshot. Not from any real project. -->
+<bpws:process name="com.example.orders.OrderIntake"
+    xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable"
+    xmlns:tibex="http://www.tibco.com/bpel/2007/extensions"
+    targetNamespace="http://xmlns.example.com/orders/OrderIntake">
+  <tibex:Types/>
+  <bpws:variables>
+    <bpws:variable name="orderRequest" element="ord:OrderRequest"/>
+    <bpws:variable name="parsedOrder" element="ord:Order"/>
+    <bpws:variable name="stockResponse" element="inv:StockCheckResponse"/>
+    <bpws:variable name="orderConfirmation" element="ord:OrderConfirmation"/>
+    <bpws:variable name="_processContext" element="tibprocess:ProcessContext"/>
+  </bpws:variables>
+  <bpws:scope name="OrderIntakeScope">
+    <bpws:faultHandlers>
+      <bpws:catch name="CatchOutOfStock" faultName="ord:OutOfStock">
+        <bpws:sequence name="ErrorHandling">
+          <tibex:activityExtension name="LogOrderError" type="bw.generalactivities.log" level="ERROR" message="Order rejected: out of stock"/>
+          <tibex:activityExtension name="RecordRejectedOrder" type="bw.jdbc.update" connection="OrdersDB" statement="INSERT INTO order_intake (order_id, sku, qty, status) VALUES (?, ?, ?, 'REJECTED')"/>
+          <bpws:reply name="ReplyFault" partnerLink="OrderService" operation="submitOrder" faultName="ord:OrderRejected" variable="orderConfirmation"/>
+        </bpws:sequence>
+      </bpws:catch>
+    </bpws:faultHandlers>
+    <bpws:sequence name="MainFlow">
+      <bpws:receive name="ReceiveOrder" partnerLink="OrderService" operation="submitOrder" variable="orderRequest" createInstance="yes"/>
+      <tibex:activityExtension name="ParseOrderXML" type="bw.xml.parsexml" inputVariable="orderRequest" outputVariable="parsedOrder"/>
+      <bpws:assign name="MapStockRequest" type="assign" inputVariable="parsedOrder" outputVariable="stockRequest"/>
+      <bpws:invoke name="CheckInventory" partnerLink="InventoryAPI" operation="GET /stock/{sku}" inputVariable="stockRequest" outputVariable="stockResponse"/>
+      <bpws:if name="StockAvailable" type="if">
+        <bpws:condition>$stockResponse/available &gt;= $parsedOrder/quantity</bpws:condition>
+        <bpws:sequence name="AcceptOrder">
+          <tibex:activityExtension name="InsertOrderRow" type="bw.jdbc.update" connection="OrdersDB" statement="INSERT INTO order_intake (order_id, sku, qty, status) VALUES (?, ?, ?, 'ACCEPTED')"/>
+          <tibex:activityExtension name="PublishOrderAccepted" type="bw.jms.send" destination="orders.accepted"/>
+        </bpws:sequence>
+        <bpws:else>
+          <bpws:throw name="ThrowOutOfStock" faultName="ord:OutOfStock"/>
+        </bpws:else>
+      </bpws:if>
+      <bpws:assign name="BuildConfirmation" type="assign" inputVariable="parsedOrder" outputVariable="orderConfirmation"/>
+      <bpws:reply name="ReplyConfirmation" partnerLink="OrderService" operation="submitOrder" variable="orderConfirmation"/>
+    </bpws:sequence>
+  </bpws:scope>
+  <tibex:transition from="ReceiveOrder" to="ParseOrderXML"/>
+  <tibex:transition from="ParseOrderXML" to="MapStockRequest"/>
+  <tibex:transition from="MapStockRequest" to="CheckInventory"/>
+  <tibex:transition from="CheckInventory" to="StockAvailable"/>
+  <tibex:transition from="StockAvailable" to="InsertOrderRow" condition="in stock"/>
+  <tibex:transition from="StockAvailable" to="ThrowOutOfStock" condition="out of stock"/>
+  <tibex:transition from="InsertOrderRow" to="PublishOrderAccepted"/>
+  <tibex:transition from="PublishOrderAccepted" to="BuildConfirmation"/>
+  <tibex:transition from="BuildConfirmation" to="ReplyConfirmation"/>
+  <tibex:transition from="ThrowOutOfStock" to="LogOrderError" condition="fault"/>
+  <tibex:transition from="LogOrderError" to="RecordRejectedOrder"/>
+  <tibex:transition from="RecordRejectedOrder" to="ReplyFault"/>
+</bpws:process>

@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictional BusinessWorks 6 process for testing the analyzer. Not from any real project. -->
+<bpws:process exitOnStandardFault="no"
+    name="com.example.logistics.ShipmentDispatch" suppressJoinFailure="yes"
+    targetNamespace="http://xmlns.example.com/logistics/ShipmentDispatch"
+    xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable"
+    xmlns:ns0="http://xmlns.example.com/logistics/DispatchService"
+    xmlns:ns1="http://xmlns.example.com/carrier/CarrierAPI"
+    xmlns:ns2="http://xmlns.example.com/warehouse/WarehouseService"
+    xmlns:shp="http://xmlns.example.com/logistics/schema"
+    xmlns:sca-bpel="http://docs.oasis-open.org/ns/opencsa/sca-bpel/200801"
+    xmlns:tibex="http://www.tibco.com/bpel/2007/extensions"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <tibex:Types>
+    <xs:schema targetNamespace="http://xmlns.example.com/logistics/schema" elementFormDefault="qualified">
+      <xs:element name="DispatchRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="shipmentId" type="xs:string"/>
+            <xs:element name="weightKg" type="xs:decimal"/>
+            <xs:element name="express" type="xs:boolean"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </tibex:Types>
+  <tibex:ProcessInfo callable="false" createdBy="developer" createdOn="Wed Mar 04 14:30:00 CST 2026"
+      extraErrorVars="true" modifiers="public" productVersion="6.9.1 V3 2023-05-24"
+      scalable="true" singleton="true" stateless="true" type="IT"/>
+  <bpws:partnerLinks>
+    <bpws:partnerLink myRole="use" name="DispatchService" partnerLinkType="ns0:partnerLinkType"
+        sca-bpel:ignore="true" sca-bpel:service="DispatchService"/>
+    <bpws:partnerLink name="CarrierAPI" partnerLinkType="ns1:partnerLinkType" partnerRole="use"
+        sca-bpel:ignore="false" sca-bpel:reference="CarrierAPI" sca-bpel:wiredByImpl="false"/>
+    <bpws:partnerLink name="WarehouseService" partnerLinkType="ns2:partnerLinkType" partnerRole="use"
+        sca-bpel:ignore="false" sca-bpel:reference="WarehouseService" sca-bpel:wiredByImpl="false"/>
+  </bpws:partnerLinks>
+  <bpws:variables>
+    <bpws:variable element="shp:DispatchRequest" name="ReceiveDispatch" sca-bpel:internal="true"/>
+    <bpws:variable messageType="ns1:bookResponse" name="BookCarrier" sca-bpel:internal="true"/>
+  </bpws:variables>
+  <bpws:scope name="scope">
+    <bpws:flow name="flow">
+      <bpws:links>
+        <bpws:link name="ReceiveDispatchToReserveStock" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ReserveStockToChooseCarrier" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ChooseCarrierToReplyDispatched" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ReserveStockToReplyRejected" tibex:linkType="ERROR"/>
+      </bpws:links>
+      <bpws:receive createInstance="yes" name="ReceiveDispatch" operation="dispatch"
+          partnerLink="DispatchService" portType="ns0:DispatchService" variable="ReceiveDispatch">
+        <bpws:sources>
+          <bpws:source linkName="ReceiveDispatchToReserveStock"/>
+        </bpws:sources>
+      </bpws:receive>
+      <bpws:scope name="ReserveStock">
+        <bpws:targets>
+          <bpws:target linkName="ReceiveDispatchToReserveStock"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="ReserveStockToChooseCarrier"/>
+          <bpws:source linkName="ReserveStockToReplyRejected"/>
+        </bpws:sources>
+        <bpws:faultHandlers>
+          <bpws:catch faultName="ns2:InsufficientStock" name="CatchInsufficientStock">
+            <bpws:throw faultName="ns0:DispatchRejected" name="ThrowDispatchRejected"/>
+          </bpws:catch>
+        </bpws:faultHandlers>
+        <bpws:flow name="ReserveStockFlow">
+          <bpws:links>
+            <bpws:link name="LockBinsToConfirmReservation" tibex:linkType="SUCCESS"/>
+          </bpws:links>
+          <bpws:invoke inputVariable="LockBins-input" name="LockBins" operation="lockBins"
+              partnerLink="WarehouseService" portType="ns2:WarehouseService">
+            <bpws:sources>
+              <bpws:source linkName="LockBinsToConfirmReservation"/>
+            </bpws:sources>
+          </bpws:invoke>
+          <bpws:invoke inputVariable="ConfirmReservation-input" name="ConfirmReservation" operation="confirm"
+              partnerLink="WarehouseService" portType="ns2:WarehouseService">
+            <bpws:targets>
+              <bpws:target linkName="LockBinsToConfirmReservation"/>
+            </bpws:targets>
+          </bpws:invoke>
+        </bpws:flow>
+      </bpws:scope>
+      <bpws:if name="ChooseCarrier">
+        <bpws:targets>
+          <bpws:target linkName="ReserveStockToChooseCarrier"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="ChooseCarrierToReplyDispatched"/>
+        </bpws:sources>
+        <bpws:condition expressionLanguage="urn:oasis:names:tc:wsbpel:2.0:sublang:xpath1.0"><![CDATA[$ReceiveDispatch/express = 'true']]></bpws:condition>
+        <bpws:invoke inputVariable="BookExpress-input" name="BookExpress" operation="bookExpress"
+            outputVariable="BookCarrier" partnerLink="CarrierAPI" portType="ns1:CarrierAPI"/>
+        <bpws:else>
+          <bpws:invoke inputVariable="BookGround-input" name="BookGround" operation="bookGround"
+              outputVariable="BookCarrier" partnerLink="CarrierAPI" portType="ns1:CarrierAPI"/>
+        </bpws:else>
+      </bpws:if>
+      <bpws:reply name="ReplyDispatched" operation="dispatch" partnerLink="DispatchService"
+          portType="ns0:DispatchService" variable="ReplyDispatched-input">
+        <bpws:targets>
+          <bpws:target linkName="ChooseCarrierToReplyDispatched"/>
+        </bpws:targets>
+      </bpws:reply>
+      <bpws:reply faultName="ns0:DispatchRejected" name="ReplyRejected" operation="dispatch"
+          partnerLink="DispatchService" portType="ns0:DispatchService" variable="ReplyRejected-input">
+        <bpws:targets>
+          <bpws:target linkName="ReserveStockToReplyRejected"/>
+        </bpws:targets>
+      </bpws:reply>
+    </bpws:flow>
+  </bpws:scope>
+</bpws:process>

@@ -59,6 +59,8 @@
   <!-- dom-to-image and jsPDF for exporting diagrams -->
   <script src="https://cdn.jsdelivr.net/npm/dom-to-image@2.6.0/dist/dom-to-image.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <!-- Process parser (also used by tests/parser.test.cjs) -->
+  <script src="bwp-parser.js"></script>
 </head>
 <body>
   <div class="wrap">
@@ -307,6 +309,7 @@
   let selectedNodes = new Set();
 
   const el = (id)=>document.getElementById(id);
+  const { normalizeModel, mermaidNodeId, uuid } = window.BwpParser;
 
   // Global error handler: display script errors on the page for easier debugging
   window.addEventListener('error', (evt) => {
@@ -409,118 +412,7 @@
     renderAll();
   }
 
-  // --- Normalization: build a minimal, schema‑tolerant model ---
-  function normalizeModel(doc){
-    const all = Array.from(doc.getElementsByTagName('*'));
-    const local = (n)=> (n.localName||'').toLowerCase();
-    const byTag = (name)=>all.filter(n=> local(n)===name.toLowerCase());
-
-    const processes = byTag('process').map(p=>({
-      id: p.getAttribute('name') || p.getAttribute('id') || uuid('proc'),
-      name: p.getAttribute('name') || p.getAttribute('label') || 'Process',
-      raw: p
-    }));
-
-    const activityTags = new Set(['receive','reply','invoke','assign','throw','rethrow','wait','empty','pick','onmessage','onalarm']);
-    const containerTags = new Set(['sequence','flow','scope']);
-
-    // Containers with depth and relationships
-    const containers = all.filter(n=>containerTags.has(local(n))).map(c=>({
-      id: c.getAttribute('name') || c.getAttribute('id') || uuid('cnt'),
-      name: c.getAttribute('name') || local(c),
-      type: local(c),
-      parentProcess: findAncestor(c,'process')?.getAttribute('name') || null,
-      parentContainer: findAncestorAny(c, containerTags)?.getAttribute('name') || null,
-      depth: depthOf(c, containerTags),
-      raw: c
-    }));
-
-    const activities = all.filter(n=>{
-      const ln = local(n);
-      const hasType = n.hasAttribute && (n.hasAttribute('type') || n.hasAttribute('activityType'));
-      return /activity$/i.test(ln) || hasType || activityTags.has(ln);
-    }).map(a=>{
-      // collect common attributes for richer labels
-      const attrs = serializeAttrs(a);
-      // partnerLink can be specified in various cases / casing
-      const partnerLink = a.getAttribute('partnerLink') || a.getAttribute('partnerlink') || '';
-      const operation   = a.getAttribute('operation') || '';
-      const inputVar    = a.getAttribute('inputVariable') || a.getAttribute('inputvariable') || a.getAttribute('variable') || '';
-      const outputVar   = a.getAttribute('outputVariable') || a.getAttribute('outputvariable') || '';
-      return {
-        id: a.getAttribute('name') || a.getAttribute('id') || uuid('act'),
-        name: a.getAttribute('name') || a.getAttribute('label') || a.localName,
-        type: a.getAttribute('type') || a.getAttribute('activityType') || local(a),
-        parentProcess: findAncestor(a,'process')?.getAttribute('name') || null,
-        parentScope: (findAncestor(a,'scope')?.getAttribute('name')) || (findAncestor(a,'sequence')?.getAttribute('name')) || (findAncestor(a,'flow')?.getAttribute('name')) || null,
-        containerDepth: depthOf(a, containerTags),
-        raw: a,
-        attrs,
-        partnerLink,
-        operation,
-        inputVar,
-        outputVar
-      };
-    });
-
-    const transitions = all.filter(n=>/transition|edge|link/i.test(local(n)) || (n.hasAttribute?.('from') && n.hasAttribute?.('to'))).map(t=>({
-      id: t.getAttribute('name') || t.getAttribute('id') || uuid('tr'),
-      from: t.getAttribute('from') || t.getAttribute('source') || t.getAttribute('start') || t.getAttribute('fromActivity') || '',
-      to:   t.getAttribute('to')   || t.getAttribute('target') || t.getAttribute('end')   || t.getAttribute('toActivity')   || '',
-      condition: t.getAttribute('condition') || t.getAttribute('expr') || '',
-      parentProcess: findAncestor(t,'process')?.getAttribute('name') || null,
-      raw: t
-    }));
-
-    const interfaces = all.filter(n=>['interface','partner','binding','endpoint','operation'].includes(local(n))).map(n=>({
-      name: n.getAttribute('name') || n.localName,
-      type: n.getAttribute('type') || n.localName,
-      attrs: serializeAttrs(n)
-    }));
-
-    const variables = all.filter(n=>['variable','param','property','global','shared'].includes(local(n))).map(n=>({
-      name: n.getAttribute('name') || n.localName,
-      scope: findAncestor(n,'process')? 'process':'global',
-      attrs: serializeAttrs(n)
-    }));
-
-    const faults = all.filter(n=>['fault','catch','handler','onerror'].includes(local(n))).map(n=>({
-      name: n.getAttribute('name') || n.localName,
-      kind: local(n),
-      attrs: serializeAttrs(n)
-    }));
-
-    // Build simple hierarchical outline per process
-    const hierarchy = processes.map(p=>({ name:p.name, type:'process', children: outlineChildren(p.raw) }));
-
-    return { processes, activities, transitions, interfaces, variables, faults, hierarchy, containers };
-
-    function outlineChildren(root){
-      const kids = [];
-      for (const ch of Array.from(root.children)){
-        const ln = local(ch);
-        if (containerTags.has(ln)){
-          kids.push({ name: ch.getAttribute('name')||ln, type: ln, children: outlineChildren(ch) });
-        } else if (activityTags.has(ln) || /activity$/i.test(ln) || ch.hasAttribute('type') || ch.hasAttribute('activityType')){
-          kids.push({ name: ch.getAttribute('name')||ch.localName, type: ch.getAttribute('type')||ch.getAttribute('activityType')||ln, children: [] });
-        }
-      }
-      return kids;
-    }
-
-    function depthOf(node, tagSet){
-      let d = 0, p = node.parentElement;
-      while(p){
-        if (tagSet.has(local(p))) d++;
-        if (local(p)==='process') break;
-        p = p.parentElement;
-      }
-      return d;
-    }
-    function findAncestor(node, localName){ let p=node.parentElement; while(p){ if ((p.localName||'').toLowerCase()===localName) return p; p=p.parentElement; } return null; }
-    function findAncestorAny(node, set){ let p=node.parentElement; while(p){ if (set.has(local(p))) return p; p=p.parentElement; } return null; }
-    function serializeAttrs(node){ const o={}; if (!node?.attributes) return o; for(const a of node.attributes){ o[a.name]=a.value; } return o; }
-  }
+  // --- Normalization lives in bwp-parser.js (BwpParser.normalizeModel) ---
 
   // Parse an XML string into a normalized model without mutating global state. Returns the model or null on error.
   function parseXmlToModel(xmlText){
@@ -544,7 +436,7 @@
   // to resolve cross-process links or adjust parentProcess values beyond prefixing IDs. Processes and
   // containers retain their names and parentProcess references for clarity. Returns a merged model.
   function unifyModels(models){
-    const result = { processes: [], activities: [], transitions: [], interfaces: [], variables: [], faults: [], hierarchy: [], containers: [] };
+    const result = { processes: [], activities: [], transitions: [], branches: [], interfaces: [], variables: [], faults: [], hierarchy: [], containers: [], warnings: [] };
     models = models || [];
     models.forEach((m, idx)=>{
       const prefix = `f${idx}_`;
@@ -564,6 +456,11 @@
       m.transitions.forEach(t=>{
         result.transitions.push({ ...t, id: prefix + t.id, from: t.from ? prefix + t.from : t.from, to: t.to ? prefix + t.to : t.to });
       });
+      // Structural branches (pick/if): prefix endpoints like transitions
+      (m.branches||[]).forEach(b=>{
+        result.branches.push({ ...b, id: prefix + b.id, from: prefix + b.from, to: prefix + b.to });
+      });
+      result.warnings.push(...(m.warnings||[]));
       // Interfaces, variables, faults
       result.interfaces.push(...m.interfaces);
       result.variables.push(...m.variables);
@@ -616,7 +513,6 @@
     }
   }
 
-  function uuid(prefix){ return `${prefix}_${Math.random().toString(36).slice(2,9)}`; }
 
   // --- Rendering ---
   function renderAll(){
@@ -651,7 +547,12 @@
   function buildSummaryHtml(m){
     const procs = m.processes.map(p=>`<li><span class="tag">Process</span> <b>${esc(p.name)}</b> <span class="fine">(${esc(p.id)})</span></li>`).join('') || '<li class="fine">No explicit <code>process</code> tags found</li>';
 
-    const ifaces = m.interfaces.map(i=>`<li><span class="tag">${esc(i.type)}</span> <b>${esc(i.name)}</b> ${fmtAttrs(i.attrs)}</li>`).join('') || '<li class="fine">None detected</li>';
+    const ifaces = m.interfaces.map(i=>`<li><span class="tag">${esc(interfaceTag(i))}</span> <b>${esc(i.name)}</b> ${fmtAttrs(i.attrs)}</li>`).join('') || '<li class="fine">None detected</li>';
+
+    // Parser findings that could not be drawn (dangling links etc.) are shown, never dropped silently.
+    const warns = (m.warnings||[]).length
+      ? `<div style="margin-top:10px"><h3>Parser warnings</h3><ul>${m.warnings.map(w=>`<li class="fine" style="color:var(--bad)">${esc(w)}</li>`).join('')}</ul></div>`
+      : '';
 
     const vars = m.variables.map(v=>`<li><span class="tag">${esc(v.scope)}</span> <b>${esc(v.name)}</b> ${fmtAttrs(v.attrs)}</li>`).join('') || '<li class="fine">None detected</li>';
 
@@ -678,6 +579,7 @@
           <ul>${faults}</ul>
         </div>
       </div>
+      ${warns}
     `;
 
     function fmtAttrs(attrs){
@@ -864,7 +766,7 @@
     const swimlanes = !!opts.swimlanes;
     const linearize = !!opts.linearize;
     const lines = [`flowchart ${dir}`];
-    const nid = (name)=> esc(name||'').replace(/[^a-zA-Z0-9_]/g,'_').slice(0,40) || uuid('N');
+    const nid = mermaidNodeId;
 
     // Group activities by process
     const byProc = new Map();
@@ -916,8 +818,8 @@
       }
     } else {
       for (const t of m.transitions){
-        const from = nid(`${t.parentProcess||'Main'}_${t.from||t.id+'f'}`);
-        const to   = nid(`${t.parentProcess||'Main'}_${t.to||t.id+'t'}`);
+        const from = nid(`${t.parentProcess||'Main'}_${t.from}`);
+        const to   = nid(`${t.parentProcess||'Main'}_${t.to}`);
         const label = t.condition ? `|${esc(t.condition)}|` : '';
         lines.push(`${from} -->${label} ${to}`);
       }
@@ -947,7 +849,7 @@
     const lines = ["flowchart "+dir];
     const classLines = [];
     const assignLines = [];
-    const nid = (name) => esc(name||'').replace(/[^a-zA-Z0-9_]/g,'_').slice(0,40) || uuid('N');
+    const nid = mermaidNodeId;
     // Reset nodeMap for interactive lookup
     nodeMap = {};
     // Helper to count descendant activities for any container-like node.  This walks
@@ -1126,7 +1028,8 @@
           else { key = 'unknown'; }
           const count = typeCounts[key] || 1;
           // Determine whether this node is considered repetitive (count >1)
-          const isRepeating = count > 1;
+          // Only containers (sequences etc.) are collapsed/annotated; activity nodes are always shown as-is.
+          const isRepeating = count > 1 && itm.type === 'container';
           if (isRepeating){
             if (seqDisplay === 'hide'){
               // Skip this item entirely
@@ -1235,12 +1138,27 @@
           lines.push(`${ordered[i].id} --> ${ordered[i+1].id}`);
         }
       } else {
+        // Edges come only from real transitions/links (solid) and pick/if branches (dashed).
+        // Every transition has both endpoints (the parser drops and reports ones that don't).
+        const rendered = new Set(items.map(it => it.id));
+        const edgeLabel = (txt) => (showConds && txt) ? `|"${esc(txt).replace(/"/g,"'").replace(/\|/g,'/')}"|` : '';
+        const endpoint = (name) => {
+          const id = nid(`${proc}_${name}`);
+          if (!rendered.has(id)){
+            // Link endpoint that is not an activity node (e.g. a scope/group): draw it explicitly.
+            const c = (m.containers || []).find(x => x.id === name && (x.parentProcess || 'Main') === proc);
+            lines.push(`${id}["${esc(c ? c.name : name)}\n<small>${esc(c ? c.type : 'unresolved')}</small>"]`);
+            rendered.add(id);
+          }
+          return id;
+        };
         for (const t of m.transitions){
-          const from = nid(`${t.parentProcess || proc}_${t.from || t.id + 'f'}`);
-          const to   = nid(`${t.parentProcess || proc}_${t.to || t.id + 't'}`);
-          let lbl = '';
-          if (showConds && t.condition){ lbl = `|${esc(t.condition)}|`; }
-          lines.push(`${from} -->${lbl} ${to}`);
+          if ((t.parentProcess || 'Main') !== proc) continue;
+          lines.push(`${endpoint(t.from)} -->${edgeLabel(t.condition)} ${endpoint(t.to)}`);
+        }
+        for (const b of (m.branches || [])){
+          if ((b.parentProcess || 'Main') !== proc) continue;
+          lines.push(`${endpoint(b.from)} -.->${edgeLabel(b.label)} ${endpoint(b.to)}`);
         }
       }
     }
@@ -1267,8 +1185,15 @@
     // naive ordering by document order
     const orderedActs = m.activities.slice(0,50); // cap to keep diagram readable
     for (const a of orderedActs){
-      const src = a.inBindings?.[0]?.partner || a.inBindings?.[0]?.endpoint || 'System';
-      const dst = a.outBindings?.[0]?.partner || a.outBindings?.[0]?.endpoint || 'System';
+      let src = a.inBindings?.[0]?.partner || a.inBindings?.[0]?.endpoint || 'System';
+      let dst = a.outBindings?.[0]?.partner || a.outBindings?.[0]?.endpoint || 'System';
+      // Partner links are the endpoints: inbound messages (receive/onMessage) come from the partner,
+      // replies and invokes go to it.
+      if (a.partnerLink){
+        const k = (a.raw?.localName || '').toLowerCase();
+        if (k === 'receive' || k === 'onmessage'){ src = a.partnerLink; dst = 'System'; }
+        else { src = 'System'; dst = a.partnerLink; }
+      }
       const s = esc(String(src)).replace(/\s+/g,'_');
       const d = esc(String(dst)).replace(/\s+/g,'_');
       lines.push(`${s}->>${d}: ${esc(a.name)} [${esc(a.type)}]`);
@@ -1313,29 +1238,31 @@
   function exportMarkdown(){
     const m = state.model; if (!m) return;
     const name = (state.fileName||'process').replace(/\.[^.]+$/,'');
-    const md = `# BusinessWorks Process Documentation\\n\\n`+
-`**Source file:** ${esc(name)}\\n\\n`+
-`## Summary\\n`+
-`- Processes: ${m.processes.length}\\n`+
-`- Activities: ${m.activities.length}\\n`+
-`- Transitions: ${m.transitions.length}\\n`+
-`- Interfaces: ${m.interfaces.length}\\n`+
-`- Variables: ${m.variables.length}\\n`+
-`- Faults: ${m.faults.length}\\n\\n`+
-`## Processes\\n`+
- m.processes.map(p=>`- **${p.name}** (${p.id})`).join('\\n') + `\\n\\n`+
-`## Interfaces\\n`+
- (m.interfaces.length? m.interfaces.map(i=>`- **${i.name}** (${i.type})`).join('\\n'): '_None_') + `\\n\\n`+
-`## Variables\\n`+
- (m.variables.length? m.variables.map(v=>`- **${v.name}** (${v.scope})`).join('\\n'): '_None_') + `\\n\\n`+
-`## Faults & Handlers\\n`+
- (m.faults.length? m.faults.map(f=>`- **${f.name}** (${f.kind})`).join('\\n'): '_None_') + `\\n\\n`+
-`## Activities (by type)\\n`+
- groupBy(m.activities,a=>a.type).map(([type, items])=>`### ${type}\\n` + items.map(it=>`- **${it.name}** — id: ${it.id} — process: ${it.parentProcess||'Main'}`).join('\\n')).join('\\n\\n') + `\\n\\n`+
-`## Flowchart (Mermaid)\\n`+
-'```mermaid\\n'+ mermaidFlowFromModel(m) + '\\n```\\n\\n' +
-`## Sequence (Mermaid)\\n`+
-'```mermaid\\n'+ mermaidSequenceFromModel(m) + '\\n```\\n';
+    const md = `# BusinessWorks Process Documentation\n\n`+
+`**Source file:** ${esc(name)}\n\n`+
+`## Summary\n`+
+`- Processes: ${m.processes.length}\n`+
+`- Activities: ${m.activities.length}\n`+
+`- Transitions: ${m.transitions.length}\n`+
+`- Interfaces: ${m.interfaces.length} (partner links: ${partnerLinks(m).length})\n`+
+`- Variables: ${m.variables.length}\n`+
+`- Faults: ${m.faults.length}\n\n`+
+`## Processes\n`+
+ m.processes.map(p=>`- **${p.name}** (${p.id})`).join('\n') + `\n\n`+
+`## Partner links (service endpoints)\n`+
+ (partnerLinks(m).length? partnerLinks(m).map(i=>`- **${i.name}** — ${i.direction}`+(i.partnerLinkType?` — type: ${i.partnerLinkType}`:'')+(i.operations.length?` — operations: ${i.operations.join(', ')}`:'')+(i.usedBy.length?` — used by: ${i.usedBy.join(', ')}`:'')).join('\n'): '_None_') + `\n\n`+
+`## Interfaces\n`+
+ (m.interfaces.length? m.interfaces.map(i=>`- **${i.name}** (${interfaceTag(i)})`).join('\n'): '_None_') + `\n\n`+
+`## Variables\n`+
+ (m.variables.length? m.variables.map(v=>`- **${v.name}** (${v.scope})`).join('\n'): '_None_') + `\n\n`+
+`## Faults & Handlers\n`+
+ (m.faults.length? m.faults.map(f=>`- **${f.name}** (${f.kind})`).join('\n'): '_None_') + `\n\n`+
+`## Activities (by type)\n`+
+ groupBy(m.activities,a=>a.type).map(([type, items])=>`### ${type}\n` + items.map(it=>`- **${it.name}** — id: ${it.id} — process: ${it.parentProcess||'Main'}`).join('\n')).join('\n\n') + `\n\n`+
+`## Flowchart (Mermaid)\n`+
+'```mermaid\n'+ mermaidFlowFromModel(m) + '\n```\n\n' +
+`## Sequence (Mermaid)\n`+
+'```mermaid\n'+ mermaidSequenceFromModel(m) + '\n```\n';
 
     const blob = new Blob([md], {type:'text/markdown;charset=utf-8'});
     saveAs(blob, `${name}_documentation.md`);
@@ -1363,10 +1290,16 @@
     parts.push('<li>Processes: '+m.processes.length+'</li>');
     parts.push('<li>Activities: '+m.activities.length+'</li>');
     parts.push('<li>Transitions: '+m.transitions.length+'</li>');
-    parts.push('<li>Interfaces: '+m.interfaces.length+'</li>');
+    parts.push('<li>Interfaces: '+m.interfaces.length+' (partner links: '+partnerLinks(m).length+')</li>');
     parts.push('<li>Variables: '+m.variables.length+'</li>');
     parts.push('<li>Faults: '+m.faults.length+'</li>');
     parts.push('</ul>');
+    // Partner links: the service endpoints this process exposes (service) or calls (reference)
+    parts.push('<h2>Partner links (service endpoints)</h2>');
+    const pls = partnerLinks(m);
+    parts.push(pls.length ? '<table border="1" cellpadding="6" style="border-collapse:collapse"><thead><tr><th>Partner link</th><th>Direction</th><th>Partner link type</th><th>Operations</th><th>Used by</th></tr></thead><tbody>' +
+      pls.map(i=>'<tr><td><b>'+esc(i.name)+'</b></td><td>'+esc(i.direction)+'</td><td>'+esc(i.partnerLinkType||'—')+'</td><td>'+esc(i.operations.join(', ')||'—')+'</td><td>'+esc(i.usedBy.join(', ')||'—')+'</td></tr>').join('') + '</tbody></table>'
+      : '<p><i>None</i></p>');
     // Flowchart and sequence diagrams. Wrap in a .stage container for min-height and scrolling.
     parts.push('<h2>Flowchart</h2><div class="stage"><div class="mermaid">%%{init: {\'flowchart\': {\'useMaxWidth\': true}, \'theme\': \'default\'} }%%\n'+flow.replaceAll('<','&lt;')+'</div></div>');
     parts.push('<h2>Sequence</h2><div class="stage"><div class="mermaid">%%{init: {\'flowchart\': {\'useMaxWidth\': true}, \'theme\': \'default\'} }%%\n'+seq.replaceAll('<','&lt;')+'</div></div>');
@@ -1384,6 +1317,9 @@
   }
 
   function esc(s){ return String(s).replace(/[&<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+  // Label for an interface entry: partner links show their direction (service = called by others, reference = called by this process).
+  function interfaceTag(i){ return i.kind === 'partnerLink' ? `partner link · ${i.direction}` : i.type; }
+  function partnerLinks(m){ return (m.interfaces||[]).filter(i=>i.kind==='partnerLink'); }
   function groupBy(list, fn){
     const m = new Map();
     for (const item of list){
@@ -1478,7 +1414,7 @@
     const m = state.model;
     if (!m){ return; }
     const lines = ['flowchart TD'];
-    const nid = (name)=> esc(name||'').replace(/[^a-zA-Z0-9_]/g,'_').slice(0,40) || uuid('N');
+    const nid = mermaidNodeId;
     // Collect variable names from inputVar and outputVar across activities
     const varSet = new Set();
     for (const a of m.activities){

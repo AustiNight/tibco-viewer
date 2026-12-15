@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictional BusinessWorks 6 process for testing the analyzer. Not from any real project. -->
+<bpws:process exitOnStandardFault="no"
+    name="com.example.orders.OrderFulfillment" suppressJoinFailure="yes"
+    targetNamespace="http://xmlns.example.com/orders/OrderFulfillment"
+    xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable"
+    xmlns:info="http://www.tibco.com/bw/process/info"
+    xmlns:ns0="http://xmlns.example.com/orders/OrderService"
+    xmlns:ns1="http://xmlns.example.com/inventory/InventoryService"
+    xmlns:ns2="http://xmlns.example.com/notify/NotificationService"
+    xmlns:ord="http://xmlns.example.com/orders/schema"
+    xmlns:plnk="http://docs.oasis-open.org/wsbpel/2.0/plnktype"
+    xmlns:sca="http://docs.oasis-open.org/ns/opencsa/sca/200912"
+    xmlns:sca-bpel="http://docs.oasis-open.org/ns/opencsa/sca-bpel/200801"
+    xmlns:tibex="http://www.tibco.com/bpel/2007/extensions"
+    xmlns:tibprop="http://ns.tibco.com/bw/property"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <tibex:Types>
+    <xs:schema targetNamespace="http://xmlns.example.com/orders/schema" elementFormDefault="qualified">
+      <xs:element name="OrderRequest">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="orderId" type="xs:string"/>
+            <xs:element name="sku" type="xs:string"/>
+            <xs:element name="quantity" type="xs:int"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="OrderConfirmation" type="xs:string"/>
+    </xs:schema>
+    <wsdl:definitions targetNamespace="http://xmlns.example.com/orders/OrderService">
+      <plnk:partnerLinkType name="partnerLinkType">
+        <plnk:role name="use" portType="ns0:OrderService"/>
+      </plnk:partnerLinkType>
+      <wsdl:message name="submitOrderRequest"><wsdl:part element="ord:OrderRequest" name="parameters"/></wsdl:message>
+      <wsdl:message name="submitOrderResponse"><wsdl:part element="ord:OrderConfirmation" name="parameters"/></wsdl:message>
+      <wsdl:portType name="OrderService">
+        <wsdl:operation name="submitOrder">
+          <wsdl:input message="ns0:submitOrderRequest"/>
+          <wsdl:output message="ns0:submitOrderResponse"/>
+        </wsdl:operation>
+      </wsdl:portType>
+    </wsdl:definitions>
+  </tibex:Types>
+  <tibex:ProcessInfo callable="false" createdBy="developer" createdOn="Mon Mar 02 10:15:00 CST 2026"
+      extraErrorVars="true" modifiers="public" productVersion="6.9.1 V3 2023-05-24"
+      scalable="true" singleton="true" stateless="true" type="IT"/>
+  <tibex:ProcessInterface context="" input="" output=""/>
+  <tibex:ProcessTemplateConfigurations/>
+  <tibex:NamespaceRegistry enabled="true">
+    <tibex:namespaceItem namespace="http://xmlns.example.com/orders/OrderService" prefix="ns0"/>
+    <tibex:namespaceItem namespace="http://xmlns.example.com/inventory/InventoryService" prefix="ns1"/>
+  </tibex:NamespaceRegistry>
+  <bpws:partnerLinks>
+    <bpws:partnerLink myRole="use" name="OrderService"
+        partnerLinkType="ns0:partnerLinkType" sca-bpel:ignore="true" sca-bpel:service="OrderService"/>
+    <bpws:partnerLink name="InventoryService" partnerLinkType="ns1:partnerLinkType"
+        partnerRole="use" sca-bpel:ignore="false" sca-bpel:reference="InventoryService" sca-bpel:wiredByImpl="false"/>
+    <bpws:partnerLink name="NotificationService" partnerLinkType="ns2:partnerLinkType"
+        partnerRole="use" sca-bpel:ignore="false" sca-bpel:reference="NotificationService" sca-bpel:wiredByImpl="false"/>
+  </bpws:partnerLinks>
+  <bpws:variables>
+    <bpws:variable element="ord:OrderRequest" name="ReceiveOrder" sca-bpel:internal="true" tibex:parameter="in"/>
+    <bpws:variable messageType="ns1:checkStockResponse" name="CheckStock" sca-bpel:internal="true"/>
+    <bpws:variable element="ord:OrderConfirmation" name="ReplyConfirmation-input" sca-bpel:internal="true"/>
+    <bpws:variable name="_error" type="xs:string" sca-bpel:internal="true"/>
+  </bpws:variables>
+  <bpws:extensions>
+    <bpws:extension mustUnderstand="no" namespace="http://www.eclipse.org/gmf/runtime/1.0.2/notation"/>
+    <bpws:extension mustUnderstand="no" namespace="http://www.tibco.com/bw/process/info"/>
+    <bpws:extension mustUnderstand="no" namespace="http://docs.oasis-open.org/ns/opencsa/sca-bpel/200801"/>
+    <bpws:extension mustUnderstand="no" namespace="http://www.tibco.com/bpel/2007/extensions"/>
+  </bpws:extensions>
+  <bpws:scope name="scope">
+    <bpws:faultHandlers>
+      <bpws:catchAll>
+        <bpws:flow name="CatchAllFlow">
+          <bpws:links>
+            <bpws:link name="LogFailureToReplyFault" tibex:linkType="SUCCESS"/>
+          </bpws:links>
+          <bpws:extensionActivity>
+            <tibex:activityExtension inputVariable="LogFailure-input" name="LogFailure" tibex:xpdlId="a1b2c3d4-0001">
+              <bpws:sources>
+                <bpws:source linkName="LogFailureToReplyFault"/>
+              </bpws:sources>
+              <tibex:inputBindings>
+                <tibex:inputBinding expressionLanguage="urn:oasis:names:tc:wsbpel:2.0:sublang:xslt1.0" expression="&lt;xsl:value-of select=&quot;$_error/message&quot;/&gt;"/>
+              </tibex:inputBindings>
+              <tibex:config>
+                <bwext:BWActivity activityTypeID="bw.generalactivities.log" version="6.0.0.20132205"
+                    xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext">
+                  <activityConfig>
+                    <properties name="config" xsi:type="activityconfig:EMFProperty"
+                        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:activityconfig="http://tns.tibco.com/bw/model/activityconfig">
+                      <type href="http://ns.tibco.com/bw/palette/generalactivities#//Log"/>
+                      <value role="Error"/>
+                    </properties>
+                  </activityConfig>
+                </bwext:BWActivity>
+              </tibex:config>
+            </tibex:activityExtension>
+          </bpws:extensionActivity>
+          <bpws:reply faultName="ns0:submitOrderFault" name="ReplyFault" operation="submitOrder"
+              partnerLink="OrderService" portType="ns0:OrderService" variable="ReplyFault-input">
+            <bpws:targets>
+              <bpws:target linkName="LogFailureToReplyFault"/>
+            </bpws:targets>
+          </bpws:reply>
+        </bpws:flow>
+      </bpws:catchAll>
+    </bpws:faultHandlers>
+    <bpws:flow name="flow">
+      <bpws:links>
+        <bpws:link name="ReceiveOrderToMapStockRequest" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapStockRequestToCheckStock" tibex:linkType="SUCCESS"/>
+        <bpws:link name="CheckStockToInsertOrder" tibex:label="in stock" tibex:linkType="SUCCESS_WITH_CONDITION"/>
+        <bpws:link name="CheckStockToNotifyBackorder" tibex:label="backorder" tibex:linkType="SUCCESS_WITH_NO_CONDITION"/>
+        <bpws:link name="InsertOrderToReplyConfirmation" tibex:linkType="SUCCESS"/>
+        <bpws:link name="NotifyBackorderToReplyConfirmation" tibex:linkType="SUCCESS"/>
+      </bpws:links>
+      <bpws:receive createInstance="yes" name="ReceiveOrder" operation="submitOrder"
+          partnerLink="OrderService" portType="ns0:OrderService" variable="ReceiveOrder">
+        <bpws:sources>
+          <bpws:source linkName="ReceiveOrderToMapStockRequest"/>
+        </bpws:sources>
+      </bpws:receive>
+      <bpws:extensionActivity>
+        <tibex:activityExtension inputVariable="MapStockRequest-input" name="MapStockRequest"
+            outputVariable="MapStockRequest" tibex:xpdlId="a1b2c3d4-0002">
+          <bpws:targets>
+            <bpws:target linkName="ReceiveOrderToMapStockRequest"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapStockRequestToCheckStock"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001"
+                xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke inputVariable="CheckStock-input" name="CheckStock" operation="checkStock"
+          outputVariable="CheckStock" partnerLink="InventoryService" portType="ns1:InventoryService">
+        <bpws:targets>
+          <bpws:target linkName="MapStockRequestToCheckStock"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="CheckStockToInsertOrder">
+            <bpws:transitionCondition expressionLanguage="urn:oasis:names:tc:wsbpel:2.0:sublang:xpath1.0"><![CDATA[$CheckStock/parameters/available >= $ReceiveOrder/quantity]]></bpws:transitionCondition>
+          </bpws:source>
+          <bpws:source linkName="CheckStockToNotifyBackorder"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension inputVariable="InsertOrder-input" name="InsertOrder"
+            outputVariable="InsertOrder" tibex:xpdlId="a1b2c3d4-0003">
+          <bpws:targets>
+            <bpws:target linkName="CheckStockToInsertOrder"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="InsertOrderToReplyConfirmation"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.jdbc.JDBCUpdate" version="6.0.0.001"
+                xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke inputVariable="NotifyBackorder-input" name="NotifyBackorder" operation="sendNotice"
+          partnerLink="NotificationService" portType="ns2:NotificationService">
+        <bpws:targets>
+          <bpws:target linkName="CheckStockToNotifyBackorder"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="NotifyBackorderToReplyConfirmation"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:reply name="ReplyConfirmation" operation="submitOrder" partnerLink="OrderService"
+          portType="ns0:OrderService" variable="ReplyConfirmation-input">
+        <bpws:targets>
+          <bpws:joinCondition expressionLanguage="urn:oasis:names:tc:wsbpel:2.0:sublang:xpath1.0"><![CDATA[$InsertOrderToReplyConfirmation or $NotifyBackorderToReplyConfirmation]]></bpws:joinCondition>
+          <bpws:target linkName="InsertOrderToReplyConfirmation"/>
+          <bpws:target linkName="NotifyBackorderToReplyConfirmation"/>
+        </bpws:targets>
+      </bpws:reply>
+    </bpws:flow>
+  </bpws:scope>
+</bpws:process>

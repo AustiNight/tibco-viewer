@@ -1,0 +1,11 @@
+{
+  "name": "tibco-viewer",
+  "private": true,
+  "description": "Static TIBCO BusinessWorks .bwp analyzer (GitHub Pages). package.json is only for the parser tests.",
+  "scripts": {
+    "test": "node --test tests/parser.test.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}
