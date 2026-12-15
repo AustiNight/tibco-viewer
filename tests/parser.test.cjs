@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
-const { normalizeModel, mermaidNodeId } = require('../bwp-parser.js');
+const { normalizeModel, mermaidNodeId, mermaidSequenceFromModel } = require('../bwp-parser.js');
 
 const { DOMParser } = new JSDOM('').window;
 const parse = (xml) => normalizeModel(new DOMParser().parseFromString(xml, 'text/xml'));
@@ -108,4 +108,47 @@ test('BW5-style transitions with child from/to elements', () => {
   </pd:ProcessDefinition>`);
   assert.deepEqual(edgeSet(m.transitions), ['Log->Map']);
   assert.equal(m.activities.find(a => a.name === 'Map').type, 'com.tibco.plugin.mapper.MapperActivity');
+});
+
+// Extra parallel branches as shown in the "Parallel branches" metric (sum of N - 1).
+const parallelExtra = (m) => m.parallel.reduce((sum, p) => sum + p.branches - 1, 0);
+const seqMessages = (m) => mermaidSequenceFromModel(m).split('\n').filter(l => l.includes('->>'));
+
+test('parallel branches: <links> declarations, conditional/ERROR links and pick/if are not parallelism', () => {
+  for (const f of ['OrderFulfillment.bwp', 'PaymentEventRouter.bwp', 'ShipmentDispatch.bwp', 'simplified-OrderIntake.bwp']) {
+    const m = load(f);
+    assert.deepEqual(m.parallel, [], `${f} has no parallel branches`);
+    assert.equal(parallelExtra(m), 0);
+  }
+});
+
+test('parallel branches: independent flow starts and unconditional forks are counted', () => {
+  const m = load('BatchSettlement.bwp');
+  checkInvariants(m);
+  const summary = m.parallel.map(p => `${p.kind}:${p.at}:${p.branches}`).sort();
+  assert.deepEqual(summary, ['flow:flow:2', 'fork:ReceiveBatch:3']);
+  assert.equal(parallelExtra(m), 3);
+  // A plain BPEL flow without links: every child starts independently.
+  const plain = parse(`<bpws:process name="p" xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable">
+    <bpws:flow name="f"><bpws:empty name="A"/><bpws:empty name="B"/><bpws:empty name="C"/></bpws:flow></bpws:process>`);
+  assert.equal(parallelExtra(plain), 2);
+});
+
+test('sequence diagram has no activity cap (61 activities -> 61 messages)', () => {
+  const m = load('BatchSettlement.bwp');
+  assert.equal(m.activities.length, 61);
+  assert.equal(m.transitions.length, 60);
+  const msgs = seqMessages(m);
+  assert.equal(msgs.length, m.activities.length);
+  assert.ok(msgs.some(l => l.includes('ReplyBatchResult')), 'last activity is present');
+  assert.ok(msgs.includes('BatchService->>System: ReceiveBatch [receive]'), 'receive comes from the partner link');
+  assert.ok(msgs.includes('System->>LedgerService: PostCards02 [invoke]'), 'invoke goes to the partner link');
+  assert.ok(msgs.includes('System->>BatchService: ReplyBatchResult [reply]'), 'reply goes back to the partner link');
+});
+
+test('sequence diagram covers every activity in every fixture', () => {
+  for (const f of ['OrderFulfillment.bwp', 'PaymentEventRouter.bwp', 'ShipmentDispatch.bwp', 'simplified-OrderIntake.bwp']) {
+    const m = load(f);
+    assert.equal(seqMessages(m).length, m.activities.length, f);
+  }
 });

@@ -286,7 +286,7 @@
     mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'loose',
-    maxTextSize: 500000,      // allow bigger diagrams (adjust as needed)
+    maxTextSize: 500000,      // allow bigger diagrams; keep MERMAID_MAX_TEXT and the HTML export in sync
     theme: 'default',
     flowchart: { useMaxWidth: true, htmlLabels: true }
   });
@@ -309,7 +309,7 @@
   let selectedNodes = new Set();
 
   const el = (id)=>document.getElementById(id);
-  const { normalizeModel, mermaidNodeId, uuid } = window.BwpParser;
+  const { normalizeModel, mermaidNodeId, mermaidSequenceFromModel, uuid } = window.BwpParser;
 
   // Global error handler: display script errors on the page for easier debugging
   window.addEventListener('error', (evt) => {
@@ -436,7 +436,7 @@
   // to resolve cross-process links or adjust parentProcess values beyond prefixing IDs. Processes and
   // containers retain their names and parentProcess references for clarity. Returns a merged model.
   function unifyModels(models){
-    const result = { processes: [], activities: [], transitions: [], branches: [], interfaces: [], variables: [], faults: [], hierarchy: [], containers: [], warnings: [] };
+    const result = { processes: [], activities: [], transitions: [], branches: [], parallel: [], interfaces: [], variables: [], faults: [], hierarchy: [], containers: [], warnings: [] };
     models = models || [];
     models.forEach((m, idx)=>{
       const prefix = `f${idx}_`;
@@ -461,6 +461,7 @@
         result.branches.push({ ...b, id: prefix + b.id, from: prefix + b.from, to: prefix + b.to });
       });
       result.warnings.push(...(m.warnings||[]));
+      (m.parallel||[]).forEach(pp=> result.parallel.push({ ...pp, at: prefix + pp.at }));
       // Interfaces, variables, faults
       result.interfaces.push(...m.interfaces);
       result.variables.push(...m.variables);
@@ -743,23 +744,44 @@
     buildFlowDiagram();
   };
 
+  // Must match maxTextSize in mermaid.initialize above.
+  const MERMAID_MAX_TEXT = 500000;
   function setMermaid(source){
-    // Update the displayed Mermaid source code
+    // Update the displayed Mermaid source code (always the full source)
     el('mermaidSrc').textContent = source;
     // Prepare an init directive to ensure diagrams use full width and dark theme.
     const init = "%%{init: {'flowchart': {'useMaxWidth': true}, 'theme': 'dark'} }%%\n";
     const container = el('mermaid');
     // Wrap the source in a div with class mermaid so that Mermaid.js picks it up
     container.innerHTML = '<div class="mermaid">' + init + source + '</div>';
-    // Attempt to render the Mermaid diagram; catch errors to avoid breaking the UI
+    // Never fail quietly: if Mermaid cannot draw the diagram, say so above it.
+    const showRenderError = (msg)=>{
+      const note = document.createElement('p');
+      note.className = 'fine render-error';
+      note.setAttribute('role', 'alert');
+      note.style.cssText = 'color:var(--bad);font-weight:600;margin:0 0 8px 0';
+      note.textContent = msg + ' The full Mermaid source is under "Show Mermaid source" and in the Markdown/HTML exports.';
+      container.prepend(note);
+    };
+    const textLength = (init + source).length;
+    if (textLength > MERMAID_MAX_TEXT){
+      // Mermaid replaces oversized diagrams with a placeholder instead of throwing.
+      showRenderError(`Diagram too large to draw: ${textLength.toLocaleString()} characters of Mermaid source, over the renderer limit of ${MERMAID_MAX_TEXT.toLocaleString()}.`);
+    }
+    // Attempt to render the Mermaid diagram (mermaid.run is async: catch rejections too)
     try {
-      mermaid.run({ querySelector: '#mermaid .mermaid' });
+      const run = mermaid.run({ querySelector: '#mermaid .mermaid' });
+      if (run && typeof run.catch === 'function'){
+        run.catch(e => { console.warn('Mermaid render error', e); showRenderError('Diagram could not be rendered: ' + ((e && e.message) || e) + '.'); });
+      }
     } catch (e) {
       console.warn('Mermaid render error', e);
+      showRenderError('Diagram could not be rendered: ' + ((e && e.message) || e) + '.');
     }
     // Apply any existing zoom scale to the new SVG
     applyZoom();
   }
+
 
   function mermaidFlowFromModel(m, opts = {}){
     const dir = opts.dir || 'TD';
@@ -1174,36 +1196,7 @@
     return output.join('\n');
   };
 
-  function mermaidSequenceFromModel(m){
-    // Very heuristic: treat interfaces as participants; activities as messages in order.
-    const parts = new Set(m.interfaces.map(i=>i.name || i.type));
-    if (!parts.size) parts.add('System');
-
-    const lines = ["sequenceDiagram"]; 
-    for (const p of parts){ lines.push(`participant ${esc(p).replace(/\s+/g,'_')} as ${esc(p)}`); }
-
-    // naive ordering by document order
-    const orderedActs = m.activities.slice(0,50); // cap to keep diagram readable
-    for (const a of orderedActs){
-      let src = a.inBindings?.[0]?.partner || a.inBindings?.[0]?.endpoint || 'System';
-      let dst = a.outBindings?.[0]?.partner || a.outBindings?.[0]?.endpoint || 'System';
-      // Partner links are the endpoints: inbound messages (receive/onMessage) come from the partner,
-      // replies and invokes go to it.
-      if (a.partnerLink){
-        const k = (a.raw?.localName || '').toLowerCase();
-        if (k === 'receive' || k === 'onmessage'){ src = a.partnerLink; dst = 'System'; }
-        else { src = 'System'; dst = a.partnerLink; }
-      }
-      const s = esc(String(src)).replace(/\s+/g,'_');
-      const d = esc(String(dst)).replace(/\s+/g,'_');
-      lines.push(`${s}->>${d}: ${esc(a.name)} [${esc(a.type)}]`);
-    }
-
-    if (lines.length===1){
-      lines.push('Note over System: No interfaces/activities detected for sequence view');
-    }
-    return lines.join('\n');
-  }
+  // mermaidSequenceFromModel lives in bwp-parser.js (no activity cap; every activity is a message).
 
   function findByNearName(list, t, key){
     // try to locate activity id/name by partial match
@@ -1309,7 +1302,7 @@
       return '<h3>'+esc(type)+'</h3><ul>' + items.map(it => '<li><b>'+esc(it.name)+'</b> — id: '+esc(it.id)+' — process: '+esc(it.parentProcess || 'Main')+'</li>').join('') + '</ul>';
     }).join(''));
     // Initialize Mermaid in exported document and render diagrams. Use broken-up tags to avoid ending the parent script.
-    parts.push('<scr'+'ipt>try{mermaid.initialize({startOnLoad:false,theme:"default",flowchart:{useMaxWidth:true,htmlLabels:true}});mermaid.run({querySelector:".mermaid"});}catch(e){console.error(e);}</scr'+'ipt>');
+    parts.push('<scr'+'ipt>try{mermaid.initialize({startOnLoad:false,theme:"default",maxTextSize:500000,flowchart:{useMaxWidth:true,htmlLabels:true}});mermaid.run({querySelector:".mermaid"}).catch(function(e){var p=document.createElement(\'p\');p.style.color=\'#b00\';p.textContent=\'A diagram could not be rendered: \'+(e&&e.message||e);document.body.insertBefore(p,document.body.firstChild);});}catch(e){console.error(e);}</scr'+'ipt>');
     parts.push('</body></html>');
     const html = parts.join('');
     const blob = new Blob([html], { type:'text/html;charset=utf-8' });
@@ -1349,11 +1342,9 @@
       const cat = categorizeType(a.type);
       if (counts.hasOwnProperty(cat)) counts[cat]++; else counts.other++;
     }
-    // Parallel branches: count number of extra branches in flow containers
-    let parallel = 0;
-    (m.containers||[]).forEach(c=>{
-      if (c.type==='flow' && c.raw && c.raw.children){ const n = Array.from(c.raw.children).filter(ch=> ch.nodeType===1).length; if (n>1) parallel += (n - 1); }
-    });
+    // Parallel branches: extra branches (N - 1) from flows with N independent starts and from
+    // forks with N unconditional outgoing links. Definition and computation: bwp-parser.js.
+    const parallel = (m.parallel||[]).reduce((sum, p)=> sum + (p.branches - 1), 0);
     const html = `<ul>`+
       `<li>Service calls: ${counts.service}</li>`+
       `<li>Transformations: ${counts.transformation}</li>`+

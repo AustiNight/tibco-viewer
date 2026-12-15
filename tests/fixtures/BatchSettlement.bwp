@@ -1,0 +1,767 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Fictional BusinessWorks 6 process for testing the analyzer (60 activities). Not from any real project. -->
+<bpws:process exitOnStandardFault="no" name="com.example.finance.BatchSettlement" suppressJoinFailure="yes"
+    targetNamespace="http://xmlns.example.com/finance/BatchSettlement"
+    xmlns:bpws="http://docs.oasis-open.org/wsbpel/2.0/process/executable"
+    xmlns:ns="http://xmlns.example.com/finance/services"
+    xmlns:sca-bpel="http://docs.oasis-open.org/ns/opencsa/sca-bpel/200801"
+    xmlns:tibex="http://www.tibco.com/bpel/2007/extensions">
+  <tibex:ProcessInfo callable="false" createdBy="developer" modifiers="public" productVersion="6.9.1 V3 2023-05-24" scalable="true" singleton="true" stateless="true" type="IT"/>
+  <bpws:partnerLinks>
+    <bpws:partnerLink myRole="use" name="BatchService" partnerLinkType="ns:partnerLinkType" sca-bpel:service="BatchService"/>
+    <bpws:partnerLink name="SettlementBank" partnerLinkType="ns:partnerLinkType" partnerRole="use" sca-bpel:reference="SettlementBank"/>
+    <bpws:partnerLink name="LedgerService" partnerLinkType="ns:partnerLinkType" partnerRole="use" sca-bpel:reference="LedgerService"/>
+  </bpws:partnerLinks>
+  <bpws:variables>
+    <bpws:variable element="ns:Batch" name="ReceiveBatch" sca-bpel:internal="true"/>
+  </bpws:variables>
+  <bpws:scope name="scope">
+    <bpws:faultHandlers>
+      <bpws:catchAll>
+        <bpws:extensionActivity>
+          <tibex:activityExtension name="LogSettlementFailure" tibex:xpdlId="gen-LogSettlementFailure">
+            <tibex:config>
+              <bwext:BWActivity activityTypeID="bw.generalactivities.log" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+            </tibex:config>
+          </tibex:activityExtension>
+        </bpws:extensionActivity>
+      </bpws:catchAll>
+    </bpws:faultHandlers>
+    <bpws:flow name="flow">
+      <bpws:links>
+        <bpws:link name="ReceiveBatchToValidateCards01" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ReceiveBatchToValidateTransfers01" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ReceiveBatchToValidateRefunds01" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateCards01ToPostCards02" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostCards02ToMapCards03" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapCards03ToValidateCards04" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateCards04ToPostCards05" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostCards05ToMapCards06" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapCards06ToValidateCards07" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateCards07ToPostCards08" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostCards08ToMapCards09" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapCards09ToValidateCards10" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateCards10ToPostCards11" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostCards11ToMapCards12" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapCards12ToValidateCards13" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateCards13ToPostCards14" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostCards14ToMapCards15" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapCards15ToValidateCards16" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateCards16ToPostCards17" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostCards17ToMapCards18" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapCards18ToValidateCards19" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateCards19ToReplyBatchResult" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateTransfers01ToPostTransfers02" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostTransfers02ToMapTransfers03" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapTransfers03ToValidateTransfers04" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateTransfers04ToPostTransfers05" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostTransfers05ToMapTransfers06" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapTransfers06ToValidateTransfers07" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateTransfers07ToPostTransfers08" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostTransfers08ToMapTransfers09" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapTransfers09ToValidateTransfers10" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateTransfers10ToPostTransfers11" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostTransfers11ToMapTransfers12" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapTransfers12ToValidateTransfers13" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateTransfers13ToPostTransfers14" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostTransfers14ToMapTransfers15" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapTransfers15ToValidateTransfers16" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateTransfers16ToPostTransfers17" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostTransfers17ToMapTransfers18" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapTransfers18ToValidateTransfers19" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateTransfers19ToReplyBatchResult" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateRefunds01ToPostRefunds02" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostRefunds02ToMapRefunds03" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapRefunds03ToValidateRefunds04" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateRefunds04ToPostRefunds05" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostRefunds05ToMapRefunds06" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapRefunds06ToValidateRefunds07" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateRefunds07ToPostRefunds08" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostRefunds08ToMapRefunds09" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapRefunds09ToValidateRefunds10" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateRefunds10ToPostRefunds11" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostRefunds11ToMapRefunds12" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapRefunds12ToValidateRefunds13" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateRefunds13ToPostRefunds14" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostRefunds14ToMapRefunds15" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapRefunds15ToValidateRefunds16" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateRefunds16ToPostRefunds17" tibex:linkType="SUCCESS"/>
+        <bpws:link name="PostRefunds17ToMapRefunds18" tibex:linkType="SUCCESS"/>
+        <bpws:link name="MapRefunds18ToValidateRefunds19" tibex:linkType="SUCCESS"/>
+        <bpws:link name="ValidateRefunds19ToReplyBatchResult" tibex:linkType="SUCCESS"/>
+      </bpws:links>
+      <bpws:receive createInstance="yes" name="ReceiveBatch" operation="settleBatch" partnerLink="BatchService" portType="ns:BatchService" variable="ReceiveBatch">
+        <bpws:sources>
+          <bpws:source linkName="ReceiveBatchToValidateCards01"/>
+          <bpws:source linkName="ReceiveBatchToValidateTransfers01"/>
+          <bpws:source linkName="ReceiveBatchToValidateRefunds01"/>
+        </bpws:sources>
+      </bpws:receive>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="LogBatchOpened" tibex:xpdlId="gen-LogBatchOpened">
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.log" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateCards01" tibex:xpdlId="gen-ValidateCards01">
+          <bpws:targets>
+            <bpws:target linkName="ReceiveBatchToValidateCards01"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateCards01ToPostCards02"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostCards02" operation="postEntry" partnerLink="LedgerService" portType="ns:LedgerService" inputVariable="PostCards02-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateCards01ToPostCards02"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostCards02ToMapCards03"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapCards03" tibex:xpdlId="gen-MapCards03">
+          <bpws:targets>
+            <bpws:target linkName="PostCards02ToMapCards03"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapCards03ToValidateCards04"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateCards04" tibex:xpdlId="gen-ValidateCards04">
+          <bpws:targets>
+            <bpws:target linkName="MapCards03ToValidateCards04"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateCards04ToPostCards05"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostCards05" operation="settle" partnerLink="SettlementBank" portType="ns:SettlementBank" inputVariable="PostCards05-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateCards04ToPostCards05"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostCards05ToMapCards06"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapCards06" tibex:xpdlId="gen-MapCards06">
+          <bpws:targets>
+            <bpws:target linkName="PostCards05ToMapCards06"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapCards06ToValidateCards07"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateCards07" tibex:xpdlId="gen-ValidateCards07">
+          <bpws:targets>
+            <bpws:target linkName="MapCards06ToValidateCards07"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateCards07ToPostCards08"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostCards08" operation="postEntry" partnerLink="LedgerService" portType="ns:LedgerService" inputVariable="PostCards08-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateCards07ToPostCards08"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostCards08ToMapCards09"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapCards09" tibex:xpdlId="gen-MapCards09">
+          <bpws:targets>
+            <bpws:target linkName="PostCards08ToMapCards09"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapCards09ToValidateCards10"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateCards10" tibex:xpdlId="gen-ValidateCards10">
+          <bpws:targets>
+            <bpws:target linkName="MapCards09ToValidateCards10"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateCards10ToPostCards11"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostCards11" operation="settle" partnerLink="SettlementBank" portType="ns:SettlementBank" inputVariable="PostCards11-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateCards10ToPostCards11"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostCards11ToMapCards12"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapCards12" tibex:xpdlId="gen-MapCards12">
+          <bpws:targets>
+            <bpws:target linkName="PostCards11ToMapCards12"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapCards12ToValidateCards13"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateCards13" tibex:xpdlId="gen-ValidateCards13">
+          <bpws:targets>
+            <bpws:target linkName="MapCards12ToValidateCards13"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateCards13ToPostCards14"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostCards14" operation="postEntry" partnerLink="LedgerService" portType="ns:LedgerService" inputVariable="PostCards14-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateCards13ToPostCards14"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostCards14ToMapCards15"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapCards15" tibex:xpdlId="gen-MapCards15">
+          <bpws:targets>
+            <bpws:target linkName="PostCards14ToMapCards15"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapCards15ToValidateCards16"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateCards16" tibex:xpdlId="gen-ValidateCards16">
+          <bpws:targets>
+            <bpws:target linkName="MapCards15ToValidateCards16"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateCards16ToPostCards17"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostCards17" operation="settle" partnerLink="SettlementBank" portType="ns:SettlementBank" inputVariable="PostCards17-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateCards16ToPostCards17"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostCards17ToMapCards18"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapCards18" tibex:xpdlId="gen-MapCards18">
+          <bpws:targets>
+            <bpws:target linkName="PostCards17ToMapCards18"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapCards18ToValidateCards19"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateCards19" tibex:xpdlId="gen-ValidateCards19">
+          <bpws:targets>
+            <bpws:target linkName="MapCards18ToValidateCards19"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateCards19ToReplyBatchResult"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateTransfers01" tibex:xpdlId="gen-ValidateTransfers01">
+          <bpws:targets>
+            <bpws:target linkName="ReceiveBatchToValidateTransfers01"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateTransfers01ToPostTransfers02"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostTransfers02" operation="postEntry" partnerLink="LedgerService" portType="ns:LedgerService" inputVariable="PostTransfers02-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateTransfers01ToPostTransfers02"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostTransfers02ToMapTransfers03"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapTransfers03" tibex:xpdlId="gen-MapTransfers03">
+          <bpws:targets>
+            <bpws:target linkName="PostTransfers02ToMapTransfers03"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapTransfers03ToValidateTransfers04"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateTransfers04" tibex:xpdlId="gen-ValidateTransfers04">
+          <bpws:targets>
+            <bpws:target linkName="MapTransfers03ToValidateTransfers04"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateTransfers04ToPostTransfers05"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostTransfers05" operation="settle" partnerLink="SettlementBank" portType="ns:SettlementBank" inputVariable="PostTransfers05-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateTransfers04ToPostTransfers05"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostTransfers05ToMapTransfers06"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapTransfers06" tibex:xpdlId="gen-MapTransfers06">
+          <bpws:targets>
+            <bpws:target linkName="PostTransfers05ToMapTransfers06"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapTransfers06ToValidateTransfers07"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateTransfers07" tibex:xpdlId="gen-ValidateTransfers07">
+          <bpws:targets>
+            <bpws:target linkName="MapTransfers06ToValidateTransfers07"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateTransfers07ToPostTransfers08"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostTransfers08" operation="postEntry" partnerLink="LedgerService" portType="ns:LedgerService" inputVariable="PostTransfers08-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateTransfers07ToPostTransfers08"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostTransfers08ToMapTransfers09"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapTransfers09" tibex:xpdlId="gen-MapTransfers09">
+          <bpws:targets>
+            <bpws:target linkName="PostTransfers08ToMapTransfers09"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapTransfers09ToValidateTransfers10"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateTransfers10" tibex:xpdlId="gen-ValidateTransfers10">
+          <bpws:targets>
+            <bpws:target linkName="MapTransfers09ToValidateTransfers10"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateTransfers10ToPostTransfers11"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostTransfers11" operation="settle" partnerLink="SettlementBank" portType="ns:SettlementBank" inputVariable="PostTransfers11-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateTransfers10ToPostTransfers11"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostTransfers11ToMapTransfers12"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapTransfers12" tibex:xpdlId="gen-MapTransfers12">
+          <bpws:targets>
+            <bpws:target linkName="PostTransfers11ToMapTransfers12"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapTransfers12ToValidateTransfers13"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateTransfers13" tibex:xpdlId="gen-ValidateTransfers13">
+          <bpws:targets>
+            <bpws:target linkName="MapTransfers12ToValidateTransfers13"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateTransfers13ToPostTransfers14"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostTransfers14" operation="postEntry" partnerLink="LedgerService" portType="ns:LedgerService" inputVariable="PostTransfers14-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateTransfers13ToPostTransfers14"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostTransfers14ToMapTransfers15"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapTransfers15" tibex:xpdlId="gen-MapTransfers15">
+          <bpws:targets>
+            <bpws:target linkName="PostTransfers14ToMapTransfers15"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapTransfers15ToValidateTransfers16"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateTransfers16" tibex:xpdlId="gen-ValidateTransfers16">
+          <bpws:targets>
+            <bpws:target linkName="MapTransfers15ToValidateTransfers16"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateTransfers16ToPostTransfers17"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostTransfers17" operation="settle" partnerLink="SettlementBank" portType="ns:SettlementBank" inputVariable="PostTransfers17-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateTransfers16ToPostTransfers17"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostTransfers17ToMapTransfers18"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapTransfers18" tibex:xpdlId="gen-MapTransfers18">
+          <bpws:targets>
+            <bpws:target linkName="PostTransfers17ToMapTransfers18"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapTransfers18ToValidateTransfers19"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateTransfers19" tibex:xpdlId="gen-ValidateTransfers19">
+          <bpws:targets>
+            <bpws:target linkName="MapTransfers18ToValidateTransfers19"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateTransfers19ToReplyBatchResult"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateRefunds01" tibex:xpdlId="gen-ValidateRefunds01">
+          <bpws:targets>
+            <bpws:target linkName="ReceiveBatchToValidateRefunds01"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateRefunds01ToPostRefunds02"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostRefunds02" operation="postEntry" partnerLink="LedgerService" portType="ns:LedgerService" inputVariable="PostRefunds02-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateRefunds01ToPostRefunds02"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostRefunds02ToMapRefunds03"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapRefunds03" tibex:xpdlId="gen-MapRefunds03">
+          <bpws:targets>
+            <bpws:target linkName="PostRefunds02ToMapRefunds03"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapRefunds03ToValidateRefunds04"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateRefunds04" tibex:xpdlId="gen-ValidateRefunds04">
+          <bpws:targets>
+            <bpws:target linkName="MapRefunds03ToValidateRefunds04"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateRefunds04ToPostRefunds05"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostRefunds05" operation="settle" partnerLink="SettlementBank" portType="ns:SettlementBank" inputVariable="PostRefunds05-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateRefunds04ToPostRefunds05"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostRefunds05ToMapRefunds06"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapRefunds06" tibex:xpdlId="gen-MapRefunds06">
+          <bpws:targets>
+            <bpws:target linkName="PostRefunds05ToMapRefunds06"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapRefunds06ToValidateRefunds07"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateRefunds07" tibex:xpdlId="gen-ValidateRefunds07">
+          <bpws:targets>
+            <bpws:target linkName="MapRefunds06ToValidateRefunds07"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateRefunds07ToPostRefunds08"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostRefunds08" operation="postEntry" partnerLink="LedgerService" portType="ns:LedgerService" inputVariable="PostRefunds08-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateRefunds07ToPostRefunds08"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostRefunds08ToMapRefunds09"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapRefunds09" tibex:xpdlId="gen-MapRefunds09">
+          <bpws:targets>
+            <bpws:target linkName="PostRefunds08ToMapRefunds09"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapRefunds09ToValidateRefunds10"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateRefunds10" tibex:xpdlId="gen-ValidateRefunds10">
+          <bpws:targets>
+            <bpws:target linkName="MapRefunds09ToValidateRefunds10"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateRefunds10ToPostRefunds11"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostRefunds11" operation="settle" partnerLink="SettlementBank" portType="ns:SettlementBank" inputVariable="PostRefunds11-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateRefunds10ToPostRefunds11"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostRefunds11ToMapRefunds12"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapRefunds12" tibex:xpdlId="gen-MapRefunds12">
+          <bpws:targets>
+            <bpws:target linkName="PostRefunds11ToMapRefunds12"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapRefunds12ToValidateRefunds13"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateRefunds13" tibex:xpdlId="gen-ValidateRefunds13">
+          <bpws:targets>
+            <bpws:target linkName="MapRefunds12ToValidateRefunds13"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateRefunds13ToPostRefunds14"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostRefunds14" operation="postEntry" partnerLink="LedgerService" portType="ns:LedgerService" inputVariable="PostRefunds14-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateRefunds13ToPostRefunds14"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostRefunds14ToMapRefunds15"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapRefunds15" tibex:xpdlId="gen-MapRefunds15">
+          <bpws:targets>
+            <bpws:target linkName="PostRefunds14ToMapRefunds15"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapRefunds15ToValidateRefunds16"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateRefunds16" tibex:xpdlId="gen-ValidateRefunds16">
+          <bpws:targets>
+            <bpws:target linkName="MapRefunds15ToValidateRefunds16"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateRefunds16ToPostRefunds17"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:invoke name="PostRefunds17" operation="settle" partnerLink="SettlementBank" portType="ns:SettlementBank" inputVariable="PostRefunds17-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateRefunds16ToPostRefunds17"/>
+        </bpws:targets>
+        <bpws:sources>
+          <bpws:source linkName="PostRefunds17ToMapRefunds18"/>
+        </bpws:sources>
+      </bpws:invoke>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="MapRefunds18" tibex:xpdlId="gen-MapRefunds18">
+          <bpws:targets>
+            <bpws:target linkName="PostRefunds17ToMapRefunds18"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="MapRefunds18ToValidateRefunds19"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.generalactivities.mapper" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:extensionActivity>
+        <tibex:activityExtension name="ValidateRefunds19" tibex:xpdlId="gen-ValidateRefunds19">
+          <bpws:targets>
+            <bpws:target linkName="MapRefunds18ToValidateRefunds19"/>
+          </bpws:targets>
+          <bpws:sources>
+            <bpws:source linkName="ValidateRefunds19ToReplyBatchResult"/>
+          </bpws:sources>
+          <tibex:config>
+            <bwext:BWActivity activityTypeID="bw.xml.validatexml" version="6.0.0.001" xmlns:bwext="http://tns.tibco.com/bw/model/core/bwext"/>
+          </tibex:config>
+        </tibex:activityExtension>
+      </bpws:extensionActivity>
+      <bpws:reply name="ReplyBatchResult" operation="settleBatch" partnerLink="BatchService" portType="ns:BatchService" variable="ReplyBatchResult-input">
+        <bpws:targets>
+          <bpws:target linkName="ValidateCards19ToReplyBatchResult"/>
+          <bpws:target linkName="ValidateTransfers19ToReplyBatchResult"/>
+          <bpws:target linkName="ValidateRefunds19ToReplyBatchResult"/>
+        </bpws:targets>
+      </bpws:reply>
+    </bpws:flow>
+  </bpws:scope>
+</bpws:process>

@@ -154,7 +154,7 @@
       }
       transitions.push({
         id: t.getAttribute('name') || t.getAttribute('id') || uuid('tr'),
-        from, to, condition, kind: 'transition',
+        from, to, condition, conditional: !!condition, kind: 'transition',
         parentProcess: findAncestor(t, 'process')?.getAttribute('name') || null,
         raw: t
       });
@@ -212,8 +212,11 @@
         const condition = cond || label ||
           (linkType === 'ERROR' ? 'error' : linkType === 'SUCCESS_WITH_NO_CONDITION' ? 'otherwise' : '');
         for (const t of ends.targets) {
+          // A link only fires unconditionally when it has no transitionCondition and is a plain
+          // success link (no linkType, or SUCCESS). Labels are display text, not conditions.
+          const conditional = !!cond || (!!linkType && linkType !== 'SUCCESS');
           transitions.push({
-            id: name, from: nodeIdFor(ownerOf(s)), to: nodeIdFor(ownerOf(t)), condition, linkType, kind: 'link',
+            id: name, from: nodeIdFor(ownerOf(s)), to: nodeIdFor(ownerOf(t)), condition, conditional, linkType, kind: 'link',
             parentProcess: findAncestor(linkEl, 'process')?.getAttribute('name') || null,
             raw: linkEl
           });
@@ -230,14 +233,16 @@
       if (isActivity(el)) return [idOf.get(el)].filter(Boolean);
       if (ln === 'sequence') { const first = kids(el).find(k => isActivity(k) || isContainer(k) || local(k) === 'extensionactivity'); return entryIds(first); }
       if (ln === 'scope') { return entryIds(kids(el).find(k => isActivity(k) || isContainer(k) || local(k) === 'extensionactivity')); }
-      if (ln === 'flow') {
-        const hasTargets = (k) => {
-          const inner = local(k) === 'extensionactivity' ? kids(k).find(isActivity) : k;
-          return !!(inner && kids(inner).some(c => local(c) === 'targets'));
-        };
-        return kids(el).filter(k => (isActivity(k) || isContainer(k) || local(k) === 'extensionactivity') && !hasTargets(k)).flatMap(entryIds);
-      }
+      if (ln === 'flow') return entryChildren(el).flatMap(entryIds);
       return [];
+    }
+    // Direct children of a flow that run without waiting for a link (no <targets>).
+    function entryChildren(flowEl) {
+      const hasTargets = (k) => {
+        const inner = local(k) === 'extensionactivity' ? kids(k).find(isActivity) : k;
+        return !!(inner && kids(inner).some(c => local(c) === 'targets'));
+      };
+      return kids(flowEl).filter(k => (isActivity(k) || isContainer(k) || local(k) === 'extensionactivity') && !hasTargets(k));
     }
     const branchBody = (el) => kids(el).find(k => isActivity(k) || isContainer(k) || local(k) === 'extensionactivity');
     for (const a of activities) {
@@ -258,6 +263,32 @@
         kids(a.raw).filter(k => local(k) === 'elseif').forEach(k => add(branchBody(k), childText(k, 'condition') || 'else if', false));
         kids(a.raw).filter(k => local(k) === 'else').forEach(k => add(branchBody(k), 'else', false));
       }
+    }
+
+    // --- Parallel branches ---
+    // Definition (what the "Parallel branches" metric counts):
+    //   a) Independent starts in a BPEL <flow>: direct children (activities, containers or
+    //      extensionActivity wrappers) that are not the target of any link start at the same
+    //      time. A flow with N such children has N parallel branches. Declarations such as
+    //      <links> are not children that run, so they never count.
+    //   b) Forks: an activity with N outgoing transitions/links that are unconditional (no
+    //      condition, and for BW6 links a SUCCESS or absent linkType) starts N branches at once.
+    //      Conditional, "otherwise" and ERROR links are exclusive choices, not parallelism.
+    //   pick/if branches are exclusive choices and are not counted.
+    // Each entry records `branches` (N >= 2); the metric reports the extra branches, N - 1.
+    const parallel = [];
+    for (const c of containers) {
+      if (c.type !== 'flow') continue;
+      const starts = entryChildren(c.raw);
+      if (starts.length > 1) parallel.push({ kind: 'flow', at: c.name, branches: starts.length, parentProcess: c.parentProcess });
+    }
+    const unconditionalOut = new Map();
+    for (const t of transitions) {
+      if (t.conditional) continue;
+      unconditionalOut.set(t.from, (unconditionalOut.get(t.from) || 0) + 1);
+    }
+    for (const [from, n] of unconditionalOut) {
+      if (n > 1) parallel.push({ kind: 'fork', at: from, branches: n, parentProcess: (activities.find(a => a.id === from) || {}).parentProcess || null });
     }
 
     // --- Interfaces: partner links (service endpoints) plus generic interface-like elements ---
@@ -314,7 +345,7 @@
     // (faultHandlers, catch, else, extensionActivity, …) so nothing nested is hidden.
     const hierarchy = processes.map(p => ({ name: p.name, type: 'process', children: outlineChildren(p.raw) }));
 
-    return { processes, activities, transitions, branches, interfaces, variables, faults, hierarchy, containers, warnings };
+    return { processes, activities, transitions, branches, parallel, interfaces, variables, faults, hierarchy, containers, warnings };
 
     function outlineChildren(rootEl) {
       const out = [];
@@ -345,7 +376,28 @@
     function serializeAttrs(node) { const o = {}; if (!node || !node.attributes) return o; for (const a of Array.from(node.attributes)) { o[a.name] = a.value; } return o; }
   }
 
-  const api = { normalizeModel, mermaidNodeId, uuid };
+  // Sequence diagram: partner links (and other interfaces) are participants, every activity is a
+  // message, in document order. No cap: large processes produce large diagrams; if Mermaid cannot
+  // render one, the page says so visibly and the full source stays available.
+  function mermaidSequenceFromModel(m) {
+    const pid = (p) => esc(String(p)).replace(/\s+/g, '_');
+    const parts = new Set(['System', ...m.interfaces.map(i => i.name || i.type)]);
+    const lines = ['sequenceDiagram'];
+    for (const p of parts) lines.push(`participant ${pid(p)} as ${esc(p)}`);
+    for (const a of m.activities) {
+      let src = 'System', dst = 'System';
+      // Inbound messages (receive/onMessage) come from the partner; replies and invokes go to it.
+      if (a.partnerLink) {
+        const k = ((a.raw && a.raw.localName) || '').toLowerCase();
+        if (k === 'receive' || k === 'onmessage') { src = a.partnerLink; } else { dst = a.partnerLink; }
+      }
+      lines.push(`${pid(src)}->>${pid(dst)}: ${esc(a.name)} [${esc(a.type)}]`);
+    }
+    if (!m.activities.length) lines.push('Note over System: No activities detected for sequence view');
+    return lines.join('\n');
+  }
+
+  const api = { normalizeModel, mermaidNodeId, mermaidSequenceFromModel, uuid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.BwpParser = api;
 })(typeof window !== 'undefined' ? window : null);
